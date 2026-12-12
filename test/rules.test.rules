@@ -1,0 +1,123 @@
+rules_version = '2';
+// Turma Certa — regras de segurança. Tudo exige login, exceto o app antigo de materiais.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // App de materiais (banco-materiais.html) continua funcionando como antes.
+    match /banco-materiais/{doc=**} { allow read, write: if true; }
+
+    function signed() { return request.auth != null; }
+    function email() { return request.auth.token.email.lower(); }
+    // E-mails de administrador: ficam só aqui (o app tenta criar o perfil de admin e estas regras decidem).
+    function adminEmail() { return signed() && request.auth.token.email != null && email() in ['admin@teste.com']; }
+    function uPath() { return /databases/$(database)/documents/usuarios/$(request.auth.uid); }
+    function ativo() { return signed() && exists(uPath()) && get(uPath()).data.ativo != false; }
+    function papel() { return get(uPath()).data.papel; }
+    function gestao() { return ativo() && papel() in ['coordenador', 'gestor', 'admin']; }
+    function gestor() { return ativo() && papel() in ['gestor', 'admin']; }
+    function admin() { return ativo() && papel() == 'admin'; }
+    function alocPath(ed) { return /databases/$(database)/documents/edicoes/$(ed)/alocacoes/$(request.auth.uid); }
+    // Várias colônias ao mesmo tempo: coordenador só atua nas edições do próprio perfil (campo edicoes).
+    // Perfis antigos sem o campo continuam valendo para o Santa Dorotéia (sd-dez-2026).
+    function minhasEds() { return get(uPath()).data.get('edicoes', ['sd-dez-2026']); }
+    function gestaoEd(ed) { return gestor() || (ativo() && papel() == 'coordenador' && ed in minhasEds()); }
+    function alocado(ed) { return ativo() && exists(alocPath(ed)); }
+    function naEdicao(ed) { return gestaoEd(ed) || alocado(ed) || (ativo() && ed in minhasEds()); }
+    function naTurma(ed, t) { return gestaoEd(ed) || (alocado(ed) && t in get(alocPath(ed)).data.turmas); }
+    function eu(campo) { return request.resource.data[campo] == request.auth.uid; }
+    function convitePath() { return /databases/$(database)/documents/convites/$(email()); }
+
+    match /config/{d} { allow read: if ativo(); allow write: if gestor(); }
+
+    match /usuarios/{uid} {
+      allow read: if signed() && (uid == request.auth.uid || gestao());
+      allow create: if signed() && uid == request.auth.uid
+        && request.resource.data.email == email() && request.resource.data.ativo == true
+        && ((adminEmail() && request.resource.data.papel == 'admin')
+            || (exists(convitePath()) && request.resource.data.papel == get(convitePath()).data.papel))
+        && (!('edicoes' in request.resource.data)
+            || (exists(convitePath()) && request.resource.data.edicoes == [get(convitePath()).data.edicaoId]));
+      allow update: if gestor() && (admin() || (request.resource.data.papel != 'admin' && resource.data.papel != 'admin'));
+      allow delete: if admin();
+    }
+
+    match /convites/{em} {
+      allow read: if gestao() || (signed() && email() == em);
+      allow create, update: if gestor() && (admin() || request.resource.data.papel != 'admin')
+        && (request.resource.data.papel != 'coordenador' || request.resource.data.edicaoId is string);
+      allow delete: if gestor();
+    }
+
+    match /monitores/{uid} {
+      allow read: if gestao() || (signed() && uid == request.auth.uid);
+      allow create, update: if gestor()
+        || (ativo() && uid == request.auth.uid
+            && (request.resource.data.status in ['preenchimento', 'enviado']
+                || (resource != null && resource.data.status == 'aprovado' && request.resource.data.status == 'aprovado')));
+    }
+    match /monitoresPrivado/{uid} {
+      allow read, write: if gestor() || (ativo() && uid == request.auth.uid);
+    }
+
+    match /atividades/{a} { allow read: if ativo(); allow write: if gestao(); }
+    match /manual/{v} { allow read: if ativo(); allow write: if gestor(); }
+    match /manualAceites/{id} {
+      allow read: if gestao() || (signed() && resource.data.uid == request.auth.uid);
+      allow create: if ativo() && eu('uid') && id == request.auth.uid + '_' + string(request.resource.data.versao);
+    }
+    match /auditoria/{a} {
+      allow read: if gestor();
+      allow create: if signed() && eu('uid');
+    }
+
+    match /edicoes/{ed} {
+      allow read: if naEdicao(ed);
+      allow write: if gestor();
+
+      match /alocacoes/{uid} { allow read: if gestaoEd(ed) || (signed() && uid == request.auth.uid); allow write: if gestaoEd(ed); }
+      match /criancas/{c} { allow read: if naTurma(ed, resource.data.turmaId); allow write: if gestaoEd(ed); }
+      match /criancasPrivado/{c} { allow read: if naTurma(ed, resource.data.turmaId); allow write: if gestaoEd(ed); }
+
+      // Presença: eventos só são acrescentados, nunca editados ou apagados.
+      match /eventos/{e} {
+        allow read: if naTurma(ed, resource.data.turmaId);
+        allow create: if naTurma(ed, request.resource.data.turmaId) && eu('uid');
+      }
+      match /chamadas/{c} {
+        allow read: if naTurma(ed, resource.data.turmaId);
+        allow create, update: if naTurma(ed, request.resource.data.turmaId) && eu('uid');
+      }
+      match /contagens/{c} {
+        allow read: if naTurma(ed, resource.data.turmaId);
+        allow create: if naTurma(ed, request.resource.data.turmaId) && eu('uid');
+      }
+      match /fechamentos/{c} {
+        allow read: if naTurma(ed, resource.data.turmaId);
+        allow create, update: if naTurma(ed, request.resource.data.turmaId) && eu('uid');
+      }
+      match /excecoes/{x} {
+        allow read: if naTurma(ed, resource.data.turmaId);
+        allow create: if naTurma(ed, request.resource.data.turmaId) && eu('solicitante') && request.resource.data.status == 'pendente';
+        allow update: if gestaoEd(ed);
+      }
+      match /registros/{r} {
+        allow read: if naTurma(ed, resource.data.turmaId) || (signed() && resource.data.uid == request.auth.uid);
+        allow create: if naTurma(ed, request.resource.data.turmaId) && eu('uid');
+        allow update: if gestaoEd(ed);
+      }
+      match /avisos/{a} { allow read: if naEdicao(ed); allow write: if gestaoEd(ed); }
+      match /ciencias/{c} {
+        allow read: if gestaoEd(ed) || (signed() && resource.data.uid == request.auth.uid);
+        allow create, update: if naEdicao(ed) && eu('uid') && c == request.resource.data.avisoId + '_' + request.auth.uid;
+      }
+      match /blocos/{b} { allow read: if naEdicao(ed); allow write: if gestaoEd(ed); }
+      match /materiais/{m} { allow read: if naEdicao(ed); allow write: if gestaoEd(ed); }
+      // Passeio: contagem nome a nome em cada etapa (embarque, chegada, volta).
+      match /passeio/{p} {
+        allow read: if naTurma(ed, resource.data.turmaId);
+        allow create, update: if naTurma(ed, request.resource.data.turmaId) && eu('uid');
+      }
+      match /enviosSeguradora/{e} { allow read, write: if gestor(); }
+    }
+  }
+}

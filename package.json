@@ -1,0 +1,27 @@
+{
+  "name": "turma-certa",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "node build.mjs",
+    "test:rules": "cd test && npx firebase emulators:exec --only firestore --project demo-tc 'cd .. && node test/rules.test.mjs'"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "esbuild": "^0.24.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-react": "^7.37.5",
+    "firebase": "^10.14.1",
+    "firebase-tools": "^13.35.1",
+    "playwright": "^1.65.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "xlsx": "^0.18.5"
+  },
+  "type": "module"
+}
