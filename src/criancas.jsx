@@ -249,7 +249,8 @@ export function separarAutorizados(texto) {
     const doc4 = dm ? dm[1] : "";
     if (dm) resto = resto.replace(dm[0], " ");
     let parentesco = "";
-    const pm = resto.match(new RegExp(`\\(?(?<![\\p{L}])(${PARENTESCOS.join("|")})(?![\\p{L}])\\)?`, "iu"));
+    // sem lookbehind (iPhones antigos não aceitam): borda = início, espaço ou pontuação
+    const pm = resto.match(new RegExp(`(?:^|[\\s(\\-,.:;/])(${PARENTESCOS.join("|")})(?=$|[\\s)\\-,.:;/])`, "i"));
     if (pm) { parentesco = pm[1]; resto = resto.replace(pm[0], " "); }
     const nome = resto.replace(/\b(tel|telefone|cel|celular|whats(app)?)\b:?/gi, " ").replace(/[()\-:,.]+/g, " ").replace(/\s+/g, " ").trim();
     return { nome, parentesco: parentesco ? parentesco[0].toUpperCase() + parentesco.slice(1).toLowerCase() : "", tel: fmtTel(tel), ...(doc4 ? { doc4 } : {}) };
