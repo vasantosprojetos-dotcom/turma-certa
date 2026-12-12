@@ -1,10 +1,7 @@
 rules_version = '2';
-// Turma Certa — regras de segurança. Tudo exige login, exceto o app antigo de materiais.
+// Turma Certa — regras de segurança. Tudo exige login.
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // App de materiais (banco-materiais.html) continua funcionando como antes.
-    match /banco-materiais/{doc=**} { allow read, write: if true; }
 
     function signed() { return request.auth != null; }
     function email() { return request.auth.token.email.lower(); }

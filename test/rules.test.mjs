@@ -39,7 +39,6 @@ const mon = as("mon", "m@t.com"), coord = as("coord", "c@t.com"), gest = as("ges
 let ok = 0, bad = 0;
 async function t(nome, p) { try { await p; ok++; } catch (e) { bad++; console.log("FALHOU:", nome, e.message?.slice(0, 120)); } }
 await t("anon não lê edição", assertFails(getDoc(doc(anon, `edicoes/${ED}`))));
-await t("app materiais aberto", assertSucceeds(setDoc(doc(anon, "banco-materiais/estado"), { x: 1 })));
 await t("admin bootstrap", assertSucceeds(setDoc(doc(as("adm", "admin@teste.com"), "usuarios/adm"), { papel: "admin", ativo: true, email: "admin@teste.com" })));
 await t("convidado cria monitor", assertSucceeds(setDoc(doc(as("nv", "novo@t.com"), "usuarios/nv"), { papel: "monitor", ativo: true, email: "novo@t.com" })));
 await t("convidado não vira gestor", assertFails(setDoc(doc(as("nv2", "novo@t.com"), "usuarios/nv2"), { papel: "gestor", ativo: true, email: "novo@t.com" })));
