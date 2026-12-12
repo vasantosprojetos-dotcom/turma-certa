@@ -143,8 +143,8 @@ const CAMPOS = [
   ["alergias", "Alergias (sim/não)", ["alergias", "alergia"]],
   ["quaisAlergias", "Quais alergias", ["quais alergias"]],
   ["deficiencia", "Deficiência/transtorno", ["deficiencia", "transtorno"]],
-  ["quaisDeficiencia", "Quais (deficiência)", ["qual deficiencia", "quais deficiencia", "qual transtorno", "quais transtorno"]],
-  ["restricao", "Restrição alimentar", ["restricao alimentar", "restricao"]],
+  ["quaisDeficiencia", "Quais (deficiência)", ["qual(is) deficiencia", "qual deficiencia", "quais deficiencia", "qual transtorno", "quais transtorno"]],
+  ["restricao", "Restrição alimentar", ["restricao alimentar", "restricoes alimentares", "restricao", "restricoes"]],
   ["quaisRestricao", "Quais restrições", ["quais restricoes", "qual restricao", "quais restricao"]],
   ["alimentacao", "Observações sobre alimentação", ["observacoes sobre alimentacao", "alimentacao", "lanche"]],
   ["medicacao", "Medicação", ["medicacao", "medicamento", "remedio"]],
@@ -238,7 +238,8 @@ export function separarAutorizados(texto) {
   texto = mascararDocs(texto);
   // "documento final 1234" fica na mesma pessoa da linha anterior
   const linhas = String(texto).split(/\n/).map((l) => l.trim());
-  texto = linhas.reduce((acc, l) => (/^documento final \d{4}$/i.test(l) && acc.length ? [...acc.slice(0, -1), acc[acc.length - 1] + " " + l] : [...acc, l]), []).join("\n");
+  // linha só com telefone ou "documento final 1234" pertence à pessoa da linha anterior
+  texto = linhas.filter(Boolean).reduce((acc, l) => ((/^documento final \d{4}$/i.test(l) || !/[a-zA-Zà-úÀ-Ú]/.test(l)) && acc.length ? [...acc.slice(0, -1), acc[acc.length - 1] + " " + l] : [...acc, l]), []).join("\n");
   const partes = String(texto).split(/\n|;|\/|\|| - (?=[A-ZÁÉÍÓÚÂÊÔÃÕ])|,(?=\s*[A-ZÁÉÍÓÚÂÊÔÃÕ][a-zà-ú]+\s)| e (?=[A-ZÁÉÍÓÚÂÊÔÃÕ])/).map((s) => s.trim()).filter((s) => s.length > 1);
   return partes.map((p) => {
     const telM = p.match(/(\+?55\s*)?\(?\d{2}\)?\s*9?\s?\d{4}[-.\s]?\d{4}/);
@@ -248,7 +249,7 @@ export function separarAutorizados(texto) {
     const doc4 = dm ? dm[1] : "";
     if (dm) resto = resto.replace(dm[0], " ");
     let parentesco = "";
-    const pm = resto.match(new RegExp(`\\(?\\b(${PARENTESCOS.join("|")})\\b\\)?`, "i"));
+    const pm = resto.match(new RegExp(`\\(?(?<![\\p{L}])(${PARENTESCOS.join("|")})(?![\\p{L}])\\)?`, "iu"));
     if (pm) { parentesco = pm[1]; resto = resto.replace(pm[0], " "); }
     const nome = resto.replace(/\b(tel|telefone|cel|celular|whats(app)?)\b:?/gi, " ").replace(/[()\-:,.]+/g, " ").replace(/\s+/g, " ").trim();
     return { nome, parentesco: parentesco ? parentesco[0].toUpperCase() + parentesco.slice(1).toLowerCase() : "", tel: fmtTel(tel), ...(doc4 ? { doc4 } : {}) };
