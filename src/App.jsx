@@ -63,11 +63,23 @@ function Login() {
 }
 
 // Cria o perfil do usuário a partir do convite (ou como admin inicial).
+// Convite que já traz a turma: o próprio monitor cria a alocação dele (as regras conferem com o convite).
+async function alocarPeloConvite(user, cv) {
+  if (!cv?.edicaoId || !cv.turmas?.length) return;
+  const ref = doc(db, "edicoes", cv.edicaoId, "alocacoes", user.uid);
+  try {
+    if ((await getDoc(ref)).exists()) return;
+    await setDoc(ref, { nome: cv.nome || "", turmas: cv.turmas, papelTurma: cv.papelTurma || {} });
+  } catch (e) { console.warn("alocação pelo convite", e.message); }
+}
 async function garantirPerfil(user) {
   const ref = doc(db, "usuarios", user.uid);
   const s = await getDoc(ref);
-  if (s.exists()) return s.data();
   const email = (user.email || "").toLowerCase();
+  if (s.exists()) {
+    if (s.data().papel === "monitor") getDoc(doc(db, "convites", email)).then((c) => c.exists() && alocarPeloConvite(user, c.data())).catch(() => {});
+    return s.data();
+  }
   // A lista de administradores fica só nas regras do Firestore (não vai para o código público):
   // tenta criar o perfil de admin e, se as regras recusarem, segue para o convite.
   try {
@@ -79,7 +91,9 @@ async function garantirPerfil(user) {
   const cv = c.data();
   const p = { nome: cv.nome || email.split("@")[0], email, papel: cv.papel || "monitor", ativo: true, criadoEm: serverTimestamp() };
   if (cv.edicaoId && cv.papel !== "gestor" && cv.papel !== "admin") p.edicoes = [cv.edicaoId];
-  await setDoc(ref, p); auditar("perfil_criado", { uid: user.uid }, { papel: p.papel }); return p;
+  await setDoc(ref, p); auditar("perfil_criado", { uid: user.uid }, { papel: p.papel });
+  if (p.papel === "monitor") await alocarPeloConvite(user, cv);
+  return p;
 }
 
 export default function App() {

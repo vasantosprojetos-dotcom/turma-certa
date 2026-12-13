@@ -25,7 +25,7 @@ await env.withSecurityRulesDisabled(async (c) => {
   await setDoc(doc(d, "usuarios/monL"), { papel: "monitor", ativo: true, email: "ml@t.com", edicoes: [LY] });
   await setDoc(doc(d, "usuarios/monNovo"), { papel: "monitor", ativo: true, email: "mn@t.com", edicoes: [LY] });
   await setDoc(doc(d, "convites/coordnova@t.com"), { papel: "coordenador", edicaoId: LY });
-  await setDoc(doc(d, "convites/monnovo@t.com"), { papel: "monitor", edicaoId: LY });
+  await setDoc(doc(d, "convites/monnovo@t.com"), { papel: "monitor", edicaoId: LY, turmas: ["t67"], papelTurma: { t67: "apoio" } });
   await setDoc(doc(d, `edicoes/${LY}`), { nome: "Loyola" });
   await setDoc(doc(d, `edicoes/${LY}/alocacoes/monL`), { turmas: ["t35"] });
   await setDoc(doc(d, `edicoes/${LY}/criancas/l1`), { turmaId: "t35", nome: "L1" });
@@ -105,6 +105,9 @@ await t("monitor convidado nasce com a edição", assertSucceeds(setDoc(doc(as("
 await t("passeio: monitor registra a própria turma", assertSucceeds(setDoc(doc(monL, `edicoes/${LY}/passeio/p2`), { turmaId: "t35", uid: "monL", etapa: "embarque-ida" })));
 await t("passeio: não registra outra turma", assertFails(setDoc(doc(monL, `edicoes/${LY}/passeio/p3`), { turmaId: "t67", uid: "monL" })));
 await t("passeio: monitor do Dorotéia não lê", assertFails(getDoc(doc(mon, `edicoes/${LY}/passeio/p1`))));
+await t("monitor cria a alocação do convite", assertSucceeds(setDoc(doc(as("mn2", "monnovo@t.com"), `edicoes/${LY}/alocacoes/mn2`), { nome: "x", turmas: ["t67"], papelTurma: { t67: "apoio" } })));
+await t("monitor não escolhe outra turma", assertFails(setDoc(doc(as("mn3", "monnovo@t.com"), `edicoes/${LY}/alocacoes/mn3`), { turmas: ["t35"], papelTurma: { t35: "referencia" } })));
+await t("monitor não se aloca sem convite", assertFails(setDoc(doc(monL, `edicoes/${ED}/alocacoes/monL`), { turmas: ["t1"], papelTurma: {} })));
 console.log(`OK ${ok} · FALHAS ${bad}`);
 await env.cleanup();
 process.exit(bad ? 1 : 0);

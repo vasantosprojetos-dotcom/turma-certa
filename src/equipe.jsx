@@ -114,6 +114,7 @@ function Convites() {
   const convs = (convsTodos || []).filter((c) => !c.edicaoId || c.edicaoId === ctx.edId || ["gestor", "admin"].includes(c.papel));
   const [users] = useCol(collection(db, "usuarios"), []);
   const [lote, setLote] = useState(""); const [papel, setPapel] = useState("monitor");
+  const [turmasCv, setTurmasCv] = useState([]); const [papelT, setPapelT] = useState("referencia");
   const emails = new Set((users || []).map((u) => (u.email || "").toLowerCase()));
   const url = location.origin + location.pathname;
   async function criar() {
@@ -124,7 +125,8 @@ function Convites() {
       if (!m) continue;
       const email = m[0].toLowerCase();
       const nome = l.replace(m[0], "").replace(/[,;<>\t]+/g, " ").trim();
-      await setDoc(doc(db, "convites", email), { email, nome, papel, edicaoId: ctx.edId, criadoPor: ctx.perfil.nome, criadoEm: serverTimestamp() });
+      const extra = papel === "monitor" && turmasCv.length ? { turmas: turmasCv, papelTurma: Object.fromEntries(turmasCv.map((t) => [t, papelT])) } : {};
+      await setDoc(doc(db, "convites", email), { email, nome, papel, edicaoId: ctx.edId, ...extra, criadoPor: ctx.perfil.nome, criadoEm: serverTimestamp() });
       n++;
     }
     auditar("convites_criados", { edicaoId: ctx.edId }, { n, papel });
@@ -139,6 +141,11 @@ function Convites() {
         <div className="sub small">Um por linha: nome e e-mail. Ex.: “Ana Souza ana@gmail.com”.</div>
         <textarea value={lote} onChange={(e) => setLote(e.target.value)} placeholder={"Ana Souza ana@gmail.com\nBruno Lima bruno@gmail.com"} />
         {isGestor(ctx.papel) && <Campo label="Papel"><select value={papel} onChange={(e) => setPapel(e.target.value)}>{Object.entries(PAPEIS).filter(([k]) => k !== "admin" || ctx.papel === "admin").map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Campo>}
+        {papel === "monitor" && <>
+          <label>Turma (opcional: o monitor já entra nela ao criar a conta)</label>
+          <div className="row wrap">{(ctx.ed?.turmas || []).map((t) => <Chip key={t.id} c={turmasCv.includes(t.id) ? "on" : ""} style={{ cursor: "pointer", padding: "8px 10px" }} onClick={() => setTurmasCv(turmasCv.includes(t.id) ? turmasCv.filter((x) => x !== t.id) : [...turmasCv, t.id])}>{t.nome}</Chip>)}</div>
+          {turmasCv.length > 0 && <Campo label="Papel na turma"><select value={papelT} onChange={(e) => setPapelT(e.target.value)}><option value="referencia">Referência</option><option value="apoio">Apoio</option></select></Campo>}
+        </>}
         <Btn onClick={criar} disabled={!lote.trim() || !isGestor(ctx.papel)}>Criar convites</Btn>
         {!isGestor(ctx.papel) && <div className="sub small">Só gestores criam convites.</div>}
       </Card>
@@ -149,9 +156,9 @@ function Convites() {
           <a className="btn sec sm" href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a></div>
       </Card>
       <div className="lista">
-        {(convs || []).map((c) => (
+        {(convs || []).map((c) => ((c.turmasNome = (c.turmas || []).map((t) => ctx.turmaMap?.[t]?.nome || t).join(", ")), c)).map((c) => (
           <div key={c.id} className="item">
-            <div style={{ flex: 1 }}><b>{c.nome || c.email}</b> <Chip>{PAPEIS[c.papel]}</Chip><div className="sub small">{c.email}</div></div>
+            <div style={{ flex: 1 }}><b>{c.nome || c.email}</b> <Chip>{PAPEIS[c.papel]}</Chip><div className="sub small">{c.email}{c.turmasNome ? ` · ${c.turmasNome}` : ""}</div></div>
             {emails.has(c.email) ? <Chip c="verde">conta criada</Chip> : <Chip c="amarelo">aguardando</Chip>}
             {isGestor(ctx.papel) && <Btn v="ghost sm" onClick={() => confirmar("Apagar convite?") && deleteDoc(doc(db, "convites", c.id))}>✕</Btn>}
           </div>

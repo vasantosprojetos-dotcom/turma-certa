@@ -71,7 +71,15 @@ service cloud.firestore {
       allow read: if naEdicao(ed);
       allow write: if gestor();
 
-      match /alocacoes/{uid} { allow read: if gestaoEd(ed) || (signed() && uid == request.auth.uid); allow write: if gestaoEd(ed); }
+      match /alocacoes/{uid} {
+        allow read: if gestaoEd(ed) || (signed() && uid == request.auth.uid);
+        allow write: if gestaoEd(ed);
+        // o monitor cria a própria alocação só com as turmas que vieram no convite dele
+        allow create: if ativo() && uid == request.auth.uid && exists(convitePath())
+          && get(convitePath()).data.edicaoId == ed
+          && request.resource.data.turmas == get(convitePath()).data.turmas
+          && request.resource.data.papelTurma == get(convitePath()).data.get('papelTurma', {});
+      }
       match /criancas/{c} { allow read: if naTurma(ed, resource.data.turmaId); allow write: if gestaoEd(ed); }
       match /criancasPrivado/{c} { allow read: if naTurma(ed, resource.data.turmaId); allow write: if gestaoEd(ed); }
 
