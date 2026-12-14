@@ -227,22 +227,28 @@ export function CadastroMonitor({ bloqueante }) {
   const uid = ctx.user.uid;
   const pub = useDocData(doc(db, "monitores", uid), [uid]);
   const priv = useDocData(doc(db, "monitoresPrivado", uid), [uid]);
-  const [f, setF] = useState(null); const [p, setP] = useState(null); const [passo, setPasso] = useState(0);
+  const [f, setF] = useState(null); const [p, setP] = useState(null); const [passo, setPasso] = useState(0); const [tentou, setTentou] = useState(false);
   useEffect(() => { if (pub !== undefined && priv !== undefined && !f) { setF({ nome: ctx.perfil.nome, formacao: {}, certificacoes: {}, ...(pub || {}) }); setP(priv || {}); if (pub?.termoAceitoEm) setPasso(1); } }, [pub, priv]);
   if (!f) return <Vazio>Carregando…</Vazio>;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const setPr = (k, v) => setP((x) => ({ ...x, [k]: v }));
   const setSub = (g, k, v) => setF((x) => ({ ...x, [g]: { ...(x[g] || {}), [k]: v } }));
-  async function guardar(status) {
+  // Grava sem esperar o servidor: com sinal fraco o passo avança e o cache envia depois.
+  function guardar(status) {
     const st = status || (f.status === "aprovado" ? "aprovado" : f.status === "enviado" ? "enviado" : "preenchimento");
-    await setDoc(doc(db, "monitores", uid), { ...f, status: st, email: ctx.user.email, atualizadoEm: serverTimestamp() }, { merge: true });
-    await setDoc(doc(db, "monitoresPrivado", uid), { ...p, atualizadoEm: serverTimestamp() }, { merge: true });
+    const erro = (e) => { console.error(e); ctx.toast("Não consegui salvar: " + (e.code === "permission-denied" ? "sem permissão. Fale com a coordenação." : e.message)); };
+    setDoc(doc(db, "monitores", uid), { ...f, status: st, email: ctx.user.email, atualizadoEm: serverTimestamp() }, { merge: true }).catch(erro);
+    setDoc(doc(db, "monitoresPrivado", uid), { ...p, atualizadoEm: serverTimestamp() }, { merge: true }).catch(erro);
   }
-  async function prox() { await guardar(); setPasso((x) => Math.min(PASSOS.length - 1, x + 1)); window.scrollTo(0, 0); }
-  async function enviar() {
-    const falta = [!f.nome && "nome", !p.cpf && "CPF", !f.nascimento && "nascimento", !f.celular && "celular", !p.emergTel && "contato de emergência", !p.pixChave && "chave PIX", !f.uniforme && "uniforme"].filter(Boolean);
-    if (falta.length) return ctx.toast("Falta: " + falta.join(", "));
-    await guardar(f.status === "aprovado" ? "aprovado" : "enviado"); ctx.toast("Cadastro enviado para aprovação");
+  function prox() { guardar(); setPasso((x) => Math.min(PASSOS.length - 1, x + 1)); window.scrollTo(0, 0); }
+  // campo obrigatório → passo onde ele fica
+  const OBRIG = [["nome", "Nome", 1, () => f.nome], ["cpf", "CPF", 1, () => p.cpf], ["nasc", "Data de nascimento", 1, () => f.nascimento], ["unif", "Tamanho do uniforme", 1, () => f.uniforme], ["cel", "Celular", 2, () => f.celular], ["emerg", "Telefone de emergência", 3, () => p.emergTel], ["pix", "Chave PIX", 4, () => p.pixChave]];
+  const faltando = OBRIG.filter(([, , , ok]) => !String(ok() || "").trim());
+  function enviar() {
+    setTentou(true);
+    if (faltando.length) { window.scrollTo(0, 0); return ctx.toast("Falta preencher: " + faltando.map((x) => x[1]).join(", ")); }
+    guardar(f.status === "aprovado" ? "aprovado" : "enviado"); setF((x) => ({ ...x, status: x.status === "aprovado" ? "aprovado" : "enviado" }));
+    ctx.toast("Cadastro enviado para aprovação ✔");
     if (!bloqueante) ctx.voltar();
   }
   const I = (k, label, props = {}) => <Campo label={label}><input value={f[k] || ""} onChange={(e) => set(k, e.target.value)} {...props} /></Campo>;
@@ -255,6 +261,12 @@ export function CadastroMonitor({ bloqueante }) {
       {f.status === "aprovado" && <div className="alerta verde">Cadastro aprovado. Mudanças aqui ficam registradas.</div>}
       <div className="row" style={{ gap: 4 }}>{PASSOS.map((n, i) => <div key={n} style={{ flex: 1, height: 6, borderRadius: 3, background: i <= passo ? "#1E7299" : "#D9DEE4" }} />)}</div>
       <div className="sub small">Passo {passo + 1} de {PASSOS.length}: <b>{PASSOS[passo]}</b> · dá para salvar e continuar depois</div>
+      {(tentou || passo === PASSOS.length - 1) && faltando.length > 0 && (
+        <div className="alerta vermelho">
+          <b>Para enviar, falta preencher:</b>
+          {faltando.map(([k, n, ps]) => <div key={k} className="row" style={{ justifyContent: "space-between" }}>• {n} <Btn v="sec sm" onClick={() => { setPasso(ps); window.scrollTo(0, 0); }}>Ir para “{PASSOS[ps]}”</Btn></div>)}
+        </div>
+      )}
       <Card>
         {passo === 0 && <>
           <h3>Como usamos seus dados</h3>
