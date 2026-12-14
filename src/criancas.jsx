@@ -18,7 +18,8 @@ export function Criancas() {
     !c.turmaId && "sem turma",
     !c.revisado && "não revisada",
   ].filter(Boolean);
-  const lista = (criancas || []).filter((c) => (!busca || norm(c.nome).includes(norm(busca))) && (!turma || c.turmaId === turma) && (!filtro || (filtro === "inativas" ? c.ativo === false : problemas(c).includes(filtro))))
+  const diaria = (c) => c.dias?.length > 0 && c.dias.length < (ed.datas || []).length;
+  const lista = (criancas || []).filter((c) => (!busca || norm(c.nome).includes(norm(busca))) && (!turma || c.turmaId === turma) && (!filtro || (filtro === "inativas" ? c.ativo === false : filtro === "diárias" ? c.ativo !== false && diaria(c) : problemas(c).includes(filtro))))
     .sort((a, b) => a.nome.localeCompare(b.nome));
   const ativos = (criancas || []).filter((c) => c.ativo !== false);
   const cont = (p) => ativos.filter((c) => problemas(c).includes(p)).length;
@@ -27,6 +28,7 @@ export function Criancas() {
       <Voltar onClick={voltar} titulo="Crianças" direita={<Btn v="sm" onClick={() => setSel({ novo: true })}>+ Nova</Btn>} />
       <div className="sub">{ativos.length} crianças ativas · {(ed.turmas || []).map((t) => `${t.nome}: ${ativos.filter((c) => c.turmaId === t.id).length}`).join(" · ")}</div>
       <div className="row wrap">
+        <Chip c={filtro === "diárias" ? "on" : "azul"} style={{ cursor: "pointer", padding: "6px 10px" }} onClick={() => setFiltro(filtro === "diárias" ? "" : "diárias")}>📅 diárias ({ativos.filter(diaria).length})</Chip>
         {["sem autorizados", "sem responsável", "data de nascimento inválida", "autorizado sem telefone", "dias não informados", "sem turma", "não revisada", "inativas"].map((p) => (
           <Chip key={p} c={filtro === p ? "on" : p === "inativas" ? "" : cont(p) ? "amarelo" : "verde"} style={{ cursor: "pointer", padding: "6px 10px" }} onClick={() => setFiltro(filtro === p ? "" : p)}>{p}{p !== "inativas" ? ` (${cont(p)})` : ""}</Chip>
         ))}
@@ -37,7 +39,7 @@ export function Criancas() {
         {lista.map((c) => (
           <div key={c.id} className="item click" onClick={() => setSel(c)} style={{ borderLeft: `6px solid ${turmaMap[c.turmaId]?.cor || "#ccc"}`, opacity: c.ativo === false ? 0.5 : 1 }}>
             <div style={{ flex: 1 }}><b className={clsAtencao(c)}>{c.nome}</b> {(c.alertas || []).map((a) => ALERTAS[a]?.icone).join(" ")}{c.categoria ? <span className="sub small"> · {c.categoria}</span> : null}
-              <div className="sub small">{turmaMap[c.turmaId]?.nome || "sem turma"} · {c.nascimento ? idade(c.nascimento, ed.datas?.[0]) + " anos" : "?"} · {c.dias?.length ? `${c.dias.length} dia(s)` : "dias ?"}</div>
+              <div className="sub small">{turmaMap[c.turmaId]?.nome || "sem turma"} · {c.nascimento ? idade(c.nascimento, ed.datas?.[0]) + " anos" : "?"} · {c.dias?.length ? (diaria(c) ? `diária: ${[...c.dias].sort().map((d) => fmtData(d, false)).join(", ")}` : `${c.dias.length} dia(s)`) : "dias ?"}</div>
               <div className="row wrap">{problemas(c).filter((p) => p !== "não revisada").map((p) => <Chip key={p} c="amarelo">{p === "sem autorizados" && c.responsavel?.nome ? "sem autorizados (sai com o responsável)" : p}</Chip>)}</div></div>
             {c.revisado ? <Chip c="verde">revisada</Chip> : null}
           </div>
