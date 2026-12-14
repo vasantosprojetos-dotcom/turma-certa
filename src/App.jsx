@@ -18,6 +18,7 @@ import { ManualGestao, ManualLeitura, useManualPendente } from "./manual.jsx";
 import { Relatorios, Auditoria } from "./relatorios.jsx";
 import { ConfigEdicao, Edicoes } from "./config.jsx";
 import { Atencao } from "./atencao.jsx";
+import { Entrada } from "./entrada.jsx";
 
 function Login() {
   const [modo, setModo] = useState("entrar");
@@ -263,6 +264,7 @@ function Shell({ user, perfil, ed, edId, aloc, forcar, eds = [], trocar }) {
   else if (T === "edicoes") tela = <Edicoes />;
   else if (T === "novaEdicao") tela = <ConfigEdicao nova={nav.p.modelo || "loyola"} />;
   else if (T === "atencao") tela = <Atencao />;
+  else if (T === "entrada") tela = <Entrada />;
   else if (T === "contingencia") tela = <Contingencia {...nav.p} />;
   else if (T === "turmasGestao") tela = <TurmasGestao />;
   else {
@@ -358,6 +360,7 @@ function Mais({ hc, setHc }) {
   const { perfil, papel, gestao, go, user, ed, data, setData } = React.useContext(Ctx);
   const itensMon = [["atencao", "❗", "Atenção: deficiências e alergias"], ["programacao", "📅", "Programação da semana"], ["meusRegistros", "📝", "Meus registros"], ["manual", "📘", "Manual do monitor"], ["perfil", "👤", "Meu cadastro"]];
   const itensGes = [
+    ["entrada", "✅", "Entrada: conferência geral (A–Z)"],
     ["turmasGestao", "👧", "Turmas (chamada e saída)"], ["criancas", "🧒", "Crianças e responsáveis"], ["importar", "📥", "Importar inscrições"],
     ["programacao", "📅", "Programação"], ["equipe", "🧑‍🤝‍🧑", "Equipe: convites, cadastros, alocação"], ["atividades", "🎯", "Banco de atividades"],
     ["manual", "📘", "Manual e aceites"], ["relatorios", "📊", "Relatórios (Excel)"], ["contingencia", "🖨️", "Lista de contingência (imprimir)"],

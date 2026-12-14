@@ -122,6 +122,8 @@ service cloud.firestore {
         allow read: if naTurma(ed, resource.data.turmaId);
         allow create, update: if naTurma(ed, request.resource.data.turmaId) && eu('uid');
       }
+      // Conferência geral da entrada: só a coordenação da colônia.
+      match /entrada/{d} { allow read, write: if gestaoEd(ed); }
       match /enviosSeguradora/{e} { allow read, write: if gestor(); }
     }
   }
