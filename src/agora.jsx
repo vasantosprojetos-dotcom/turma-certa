@@ -36,7 +36,11 @@ export function Agora() {
     const cont = d.contagens.filter((c) => c.turmaId === t.id).sort((a, b) => b.horaLocal - a.horaLocal)[0];
     const bl = d.blocos.filter((b) => b.turmaId === t.id).find((b) => minDe(b.inicio) <= ag && ag < minDe(b.fim));
     const ref = d.aloc.filter((a) => (a.turmas || []).includes(t.id));
-    const refNome = ref.find((a) => a.papelTurma?.[t.id] === "referencia")?.nome || ref[0]?.nome;
+    // todos os monitores da turma: referência primeiro, depois apoio
+    const primeiro = (n) => (n || "").trim().split(/\s+/)[0];
+    const refs = ref.filter((a) => a.papelTurma?.[t.id] !== "apoio").map((a) => primeiro(a.nome));
+    const apoios = ref.filter((a) => a.papelTurma?.[t.id] === "apoio").map((a) => primeiro(a.nome));
+    const refNome = [refs.join(" e "), apoios.length ? `apoio: ${apoios.join(", ")}` : ""].filter(Boolean).join(" · ");
     const regsT = d.regs.filter((r) => r.turmaId === t.id);
     const pas = d.passeio.filter((p) => p.turmaId === t.id).sort((a, b) => (b.emLocal || 0) - (a.emLocal || 0))[0];
     const critico = regsT.some((r) => r.natureza === "ajuda" || r.gravidade === "grave");
