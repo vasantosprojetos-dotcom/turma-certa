@@ -63,7 +63,7 @@ export function Agora() {
         <Card><div className="sub small">Retiradas</div><div className="big zt">{tot.sai}<span className="sub">/{tot.pres}</span></div></Card>
         <Card onClick={() => ctx.tab("pendencias")} style={{ cursor: "pointer" }}><div className="sub small">Pendências</div><div className="big zt">{d.regs.length + pendExc.length}</div></Card>
       </div>
-      {!criancas?.length && <div className="alerta azul">Nenhuma criança cadastrada ainda. Use Mais › Importar inscrições.</div>}
+      {criancas && !criancas.length && <div className="alerta azul">Nenhuma criança cadastrada ainda. Use Mais › Importar inscrições.</div>}
       <div className="lista">
         {turmas.map((x) => (
           <Card key={x.t.id} style={{ borderLeft: `8px solid ${STC[x.status][2]}`, cursor: "pointer" }} onClick={() => go("hojeTurma", { turmaId: x.t.id })}>

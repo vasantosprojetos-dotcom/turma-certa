@@ -9,6 +9,7 @@ export function Criancas() {
   const { criancas, ed, turmaMap, voltar } = ctx;
   const [busca, setBusca] = useState(""); const [turma, setTurma] = useState(""); const [filtro, setFiltro] = useState("");
   const [sel, setSel] = useState(null);
+  const [trocar, setTrocar] = useState(null);
   const problemas = (c) => [
     !(c.autorizados || []).length && "sem autorizados",
     !c.responsavel?.nome && "sem responsável",
@@ -38,6 +39,7 @@ export function Criancas() {
       <div className="lista">
         {lista.map((c) => (
           <div key={c.id} className="item click" onClick={() => setSel(c)} style={{ borderLeft: `6px solid ${turmaMap[c.turmaId]?.cor || "#ccc"}`, opacity: c.ativo === false ? 0.5 : 1 }}>
+            <Btn v="sec sm" style={{ order: 2, minHeight: 40, padding: "0 10px", whiteSpace: "nowrap" }} onClick={(e) => { e.stopPropagation(); setTrocar(c); }}>↔ Turma</Btn>
             <div style={{ flex: 1 }}><b className={clsAtencao(c)}>{c.nome}</b> {(c.alertas || []).map((a) => ALERTAS[a]?.icone).join(" ")}{c.categoria ? <span className="sub small"> · {c.categoria}</span> : null}
               <div className="sub small">{turmaMap[c.turmaId]?.nome || "sem turma"} · {c.nascimento ? idade(c.nascimento, ed.datas?.[0]) + " anos" : "?"} · {c.dias?.length ? (diaria(c) ? `diária: ${[...c.dias].sort().map((d) => fmtData(d, false)).join(", ")}` : `${c.dias.length} dia(s)`) : "dias ?"}</div>
               <div className="row wrap">{problemas(c).filter((p) => p !== "não revisada").map((p) => <Chip key={p} c="amarelo">{p === "sem autorizados" && c.responsavel?.nome ? "sem autorizados (sai com o responsável)" : p}</Chip>)}</div></div>
@@ -46,6 +48,7 @@ export function Criancas() {
         ))}
         {!lista.length && <Vazio>Nenhuma criança.</Vazio>}
       </div>
+      {trocar && <TrocarTurma c={trocar} onClose={() => setTrocar(null)} />}
       {sel && <EditarCrianca c={sel} onClose={() => setSel(null)} />}
     </>
   );
@@ -413,5 +416,42 @@ export function Importar() {
           <Btn v="ok" disabled={busy} onClick={gravar}>{busy ? "Gravando…" : `Importar ${previa.filter((c) => c.ativo).length} crianças`}</Btn>}
       </Card>}
     </>
+  );
+}
+
+// Troca rápida de turma: mostra a turma atual e as outras; um toque muda.
+export function TrocarTurma({ c, onClose }) {
+  const ctx = useApp();
+  const { ed, edId } = ctx;
+  const [salvando, setSalvando] = useState(false);
+  async function mudar(t) {
+    if (t.id === c.turmaId) return onClose();
+    setSalvando(true);
+    try {
+      const quem = ctx.perfil?.nome || "";
+      // não espera o servidor (funciona com sinal fraco); a ficha de saúde acompanha a turma
+      setDoc(doc(db, "edicoes", edId, "criancas", c.id), { turmaId: t.id, revisado: true, atualizadoEm: serverTimestamp(), atualizadoPor: quem }, { merge: true }).catch((e) => ctx.toast("Não salvou: " + e.message));
+      setDoc(doc(db, "edicoes", edId, "criancasPrivado", c.id), { turmaId: t.id }, { merge: true }).catch(() => {});
+      auditar("turma_trocada", { criancaId: c.id }, { de: c.turmaId || "", para: t.id });
+      ctx.toast(`${c.apelido || c.nome.split(" ")[0]} agora está em ${t.nome}`);
+      onClose();
+    } finally { setSalvando(false); }
+  }
+  return (
+    <Modal titulo={<>Trocar turma<div className="sub small" style={{ fontWeight: 400 }}>{c.nome}{c.nascimento ? ` · ${idade(c.nascimento, ed.datas?.[0])} anos` : ""}</div></>} onClose={onClose}>
+      <div className="lista">
+        {(ed.turmas || []).map((t) => {
+          const atual = t.id === c.turmaId;
+          return (
+            <button key={t.id} disabled={salvando} className="item click" onClick={() => mudar(t)}
+              style={{ borderLeft: `8px solid ${t.cor || "#ccc"}`, background: atual ? "#EAF3F8" : "#fff", minHeight: 64, width: "100%", textAlign: "left", font: "inherit", cursor: "pointer" }}>
+              <div style={{ flex: 1 }}><b>{t.nome}</b><div className="sub small">{t.faixa}</div></div>
+              {atual ? <Chip c="on">turma atual</Chip> : <span style={{ fontSize: 22 }}>→</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="sub small" style={{ marginTop: 8 }}>A criança passa na hora para a chamada e a saída da turma nova.</div>
+    </Modal>
   );
 }
